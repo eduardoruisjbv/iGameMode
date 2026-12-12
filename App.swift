@@ -11,13 +11,15 @@ import UniformTypeIdentifiers
   let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   var panel: NSWindow!
   @Published var front: Title?
-  @Published var enabled = UserDefaults.standard.bool(forKey: "enabled")
-  @Published var selected =
-    (UserDefaults.standard.dictionary(forKey: "targets") as? [String: String]) ?? [:]
+  @Published var enabled = UserDefaults.standard.object(forKey: "enabled") as? Bool ?? true
+  @Published var exceptions =
+    (UserDefaults.standard.dictionary(forKey: "exceptions") as? [String: String]) ?? [:]
   @Published var status = "Ready"
   @Published var readings: [Title: String] = [:]
   @Published var workers: [Int32: (Process, Pipe)] = [:]
   @Published var thermal = "Nominal"
+  var samples = [Int32: AutoPolicy]()
+  @Published var preview = "No supported apps open"
   var failed = Set<Int32>()
   func applicationDidFinishLaunching(_ notification: Notification) {
     signal(SIGPIPE, SIG_IGN)
@@ -76,22 +78,22 @@ import UniformTypeIdentifiers
     guard picker.runModal() == .OK, let url = picker.url,
       let id = Bundle(url: url)?.bundleIdentifier
     else { return }
-    guard id != Bundle.main.bundleIdentifier, !Title.allCases.contains(where: { $0.id == id }),
-      !url.path.hasPrefix("/System/"), !id.lowercased().contains("ifancontrol")
-    else {
-      status = "Choose a nonessential background app."
+    guard AutoPolicy.candidates.contains(id) else {
+      status = "Already protected. This app is never targeted."
       return
     }
-    selected[id] = url.deletingPathExtension().lastPathComponent
+    status = "Excluded from priority changes."
+    exceptions[id] = url.deletingPathExtension().lastPathComponent
     persist()
   }
   func persist() {
     UserDefaults.standard.set(enabled, forKey: "enabled")
-    UserDefaults.standard.set(selected, forKey: "targets")
+    UserDefaults.standard.set(exceptions, forKey: "exceptions")
     failed.removeAll()
     sync()
   }
   @objc func clear() {
+    samples.removeAll()
     let old = workers
     workers.removeAll()
     for (_, pipe) in old.values { try? pipe.fileHandleForWriting.close() }
@@ -107,25 +109,37 @@ import UniformTypeIdentifiers
     let heat = ["Nominal", "Fair", "Serious", "Critical"][
       min(3, ProcessInfo.processInfo.thermalState.rawValue)]
     if thermal != heat { thermal = heat }
-    guard enabled, game != nil else {
-      if !workers.isEmpty { clear() }
+    let playing = enabled && game != nil
+    if !playing && !panel.isVisible {
+      if !workers.isEmpty || !samples.isEmpty { clear() }
       return
     }
-    for pid in Array(workers.keys) {
-      guard let app = NSRunningApplication(processIdentifier: pid), let id = app.bundleIdentifier,
-        selected[id] != nil, !app.isActive
-      else {
-        if let (_, pipe) = workers.removeValue(forKey: pid) {
-          try? pipe.fileHandleForWriting.close()
-        }
-        continue
-      }
+    let apps = NSWorkspace.shared.runningApplications.filter { app in
+      guard let id = app.bundleIdentifier, app.activationPolicy == .regular, !app.isTerminated
+      else { return false }
+      return AutoPolicy.eligible(id, exceptions: exceptions)
     }
-    for app in NSWorkspace.shared.runningApplications {
-      guard let id = app.bundleIdentifier, selected[id] != nil, !app.isActive,
-        app.activationPolicy == .regular
-      else { continue }
+    let names = apps.compactMap { $0.localizedName }.sorted().joined(separator: ", ")
+    let line = names.isEmpty ? "No eligible apps open" : "Eligible: " + names
+    if preview != line { preview = line }
+    guard playing else {
+      if !workers.isEmpty || !samples.isEmpty { clear() }
+      return
+    }
+    var wanted = [Int32: String]()
+    let now = ProcessInfo.processInfo.systemUptime
+    var seen = Set<Int32>()
+    for app in apps where !app.isActive {
       let pid = app.processIdentifier
+      guard let cpu = AutoPolicy.cpuSeconds(pid), let id = app.bundleIdentifier else { continue }
+      seen.insert(pid)
+      if samples[pid, default: AutoPolicy()].sample(cpu: cpu, time: now) { wanted[pid] = id }
+    }
+    samples = samples.filter { seen.contains($0.key) }
+    for pid in Array(workers.keys) where wanted[pid] == nil {
+      if let (_, pipe) = workers.removeValue(forKey: pid) { try? pipe.fileHandleForWriting.close() }
+    }
+    for (pid, id) in wanted {
       if let (_, pipe) = workers[pid] {
         try? pipe.fileHandleForWriting.write(contentsOf: Data([1]))
         continue
@@ -142,7 +156,7 @@ import UniformTypeIdentifiers
       p.terminationHandler = { proc in
         DispatchQueue.main.async {
           if proc.terminationStatus == 3 {
-            self.status = "Restore failed. Restart the selected background app."
+            self.status = "Restore failed. Restart the affected app."
           }
           if self.workers[pid]?.0 === proc {
             self.workers[pid] = nil
@@ -180,30 +194,35 @@ struct Dashboard: View {
       }
       GroupBox {
         VStack(alignment: .leading, spacing: 12) {
-          Toggle("Reduce background priority", isOn: $model.enabled).toggleStyle(.switch).onChange(
+          Toggle("Automatically lower background priority", isOn: $model.enabled).toggleStyle(
+            .switch
+          ).onChange(
             of: model.enabled
           ) { model.persist() }
           Text(
-            "Only selected apps are affected while WoW or League is frontmost. Switching away releases the policy."
+            "While WoW or League is in front, busy browsers and productivity apps get lower priority. Excluded apps keep normal priority."
           ).foregroundStyle(.secondary)
-          if !model.selected.isEmpty {
+          Text(model.preview).font(.caption).foregroundStyle(.secondary).lineLimit(2).help(
+            model.preview)
+          if !model.exceptions.isEmpty {
+            Text("Excluded apps").font(.headline)
             ScrollView {
-              ForEach(model.selected.keys.sorted(), id: \.self) { id in
+              ForEach(model.exceptions.keys.sorted(), id: \.self) { id in
                 HStack {
-                  Text(model.selected[id] ?? id)
+                  Text(model.exceptions[id] ?? id)
                   Spacer()
-                  Button("Remove") {
-                    model.selected[id] = nil
+                  Button("Remove exclusion") {
+                    model.exceptions[id] = nil
                     model.persist()
                   }
                 }
               }
-            }.frame(height: min(95, CGFloat(model.selected.count) * 32))
+            }.frame(height: min(95, CGFloat(model.exceptions.count) * 32))
           }
           HStack {
-            Button("Choose app…") { model.add() }
+            Button("Exclude app…") { model.add() }
             Spacer()
-            Text("\(model.workers.count) active").foregroundStyle(.secondary)
+            Text("\(model.workers.count) reduced").foregroundStyle(.secondary)
           }
         }.padding(6)
       }

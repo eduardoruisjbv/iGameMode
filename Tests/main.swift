@@ -26,3 +26,18 @@ for title in Title.allCases {
   }
 }
 print("Config tests passed")
+
+let chrome = "com.google.Chrome"
+precondition(AutoPolicy.eligible(chrome, exceptions: [:]))
+precondition(!AutoPolicy.eligible(chrome, exceptions: [chrome: "Chrome"]))
+for id in [Title.wow.id, Title.lol.id, "com.apple.finder", "net.whatsapp.WhatsApp", "unknown"] {
+  precondition(!AutoPolicy.eligible(id, exceptions: [:]))
+}
+var policy = AutoPolicy()
+precondition(!policy.sample(cpu: 0, time: 0))
+precondition(!policy.sample(cpu: 0.15, time: 2))
+precondition(policy.sample(cpu: 0.30, time: 4))
+for t in [6, 8, 10, 12] { precondition(policy.sample(cpu: 0.3, time: Double(t))) }
+precondition(!policy.sample(cpu: 0.3, time: 14))
+precondition(AutoPolicy.cpuSeconds(getpid()) != nil)
+print("Automatic priority and exclusion tests passed")

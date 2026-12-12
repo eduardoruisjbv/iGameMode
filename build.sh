@@ -6,7 +6,7 @@ trap 'rm -rf "$stage"' EXIT
 app="$stage/iGameMode.app"
 d="$app/Contents/MacOS"
 mkdir -p "$d"
-swiftc Tuning.swift Tests/main.swift -o "$stage/tests"
+swiftc Tuning.swift Policy.swift Tests/main.swift -o "$stage/tests"
 "$stage/tests"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <plist version="1.0"><dict>
@@ -22,7 +22,7 @@ PLIST
 mkdir -p "$app/Contents/Resources"
 xcrun actool Game.icon --compile "$app/Contents/Resources" --app-icon Game --platform macosx --minimum-deployment-target 26.0 --output-partial-info-plist "$stage/icons.plist"
 swiftc -O -parse-as-library Worker.swift -o "$d/PolicyWorker"
-swiftc -O Tuning.swift App.swift -o "$d/iGameMode"
+swiftc -O Tuning.swift Policy.swift App.swift -o "$d/iGameMode"
 codesign --force --deep -s - "$app"
 codesign --verify --strict --deep "$app"
 ditto "$app" "iGameMode.app"
