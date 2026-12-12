@@ -282,6 +282,7 @@ struct PacingPanel: View {
     let tune = Tuning(game)
     current =
       (try? tune.snapshot().name) ?? (tune.paced ? "Backup unreadable" : "No preset applied")
+    preset = Pace(rawValue: current) ?? .synced
     if game == .lol { history = MatchStats.recent() }
   }
   func apply(_ pace: Pace?) {

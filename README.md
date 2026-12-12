@@ -34,6 +34,7 @@ Close the game and open **Frame pacing…**. Choose one game and apply a preset.
 | Preset | Target | V-Sync | Intended test |
 | --- | --- | --- | --- |
 | Smooth 60 | 16.67 ms | On | Steady presentation on a fixed 60 Hz display |
+| Sync 120 | 120 FPS ceiling | On | Compare against Smooth 60 on a fixed 60 Hz screen. The screen still refreshes every 16.67 ms. |
 | Capped 60 | 16.67 ms | Off | Compare latency and tearing at the same cap |
 | Fast 120 | 8.33 ms | Off | Test higher throughput if the machine can sustain it |
 

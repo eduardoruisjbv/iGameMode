@@ -2,10 +2,11 @@ import Foundation
 
 enum Pace: String, CaseIterable {
   case synced = "Smooth 60"
+  case display = "Sync 120"
   case free = "Capped 60"
   case fast = "Fast 120"
-  var fps: Int { self == .fast ? 120 : 60 }
-  var sync: Int { self == .synced ? 1 : 0 }
+  var fps: Int { self == .fast || self == .display ? 120 : 60 }
+  var sync: Int { self == .synced || self == .display ? 1 : 0 }
   func values(_ title: Title) -> [String: Int] {
     title == .wow
       ? ["maxFPS": fps, "vsync": sync]
@@ -16,6 +17,8 @@ enum Pace: String, CaseIterable {
     case .synced:
       return
         "60 FPS · 16.67 ms · V-Sync on. Try first on a fixed 60 Hz display. Sync may increase input latency."
+    case .display:
+      return "120 FPS ceiling · V-Sync on. On a fixed 60 Hz display, test whether letting display sync set the pace improves consistency. Check the cap in game."
     case .free:
       return
         "60 FPS · 16.67 ms · V-Sync off. Compare input response at the same cap. Tearing is possible."

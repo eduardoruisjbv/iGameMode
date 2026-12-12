@@ -68,3 +68,6 @@ precondition(
     "Average FPS: 60 fps\nAverage Frame Time: 16.67\nStdDev Frame Time: 2.1\nAve GPU Frame Time: 8.0\n"
   )?.deviation == 2.1)
 print("Pacing tests passed", MatchStats.recent().count, "local matches")
+
+precondition(Pace.display.values(.wow) == ["maxFPS": 120, "vsync": 1])
+precondition(Pace.display.values(.lol) == ["FrameCapType": 7, "WaitForVerticalSync": 1])
