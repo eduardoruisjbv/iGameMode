@@ -1,0 +1,6 @@
+## Interface: 120107, 120105, 120100
+## Title: iGameMeter
+## Notes: Compare two 60-second UI frame timing samples.
+## Version: 0.1.0
+## SavedVariables: iGameMeterResults
+iGameMeter.lua
