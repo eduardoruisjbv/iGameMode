@@ -22,7 +22,7 @@ PLIST
 mkdir -p "$app/Contents/Resources"
 xcrun actool Game.icon --compile "$app/Contents/Resources" --app-icon Game --platform macosx --minimum-deployment-target 26.0 --output-partial-info-plist "$stage/icons.plist"
 swiftc -O -parse-as-library Worker.swift -o "$d/PolicyWorker"
-swiftc -O Tuning.swift Policy.swift App.swift -o "$d/iGameMode"
+swiftc -O Tuning.swift Policy.swift Login.swift App.swift -o "$d/iGameMode"
 codesign --force --deep -s - "$app"
 codesign --verify --strict --deep "$app"
 ditto "$app" "iGameMode.app"

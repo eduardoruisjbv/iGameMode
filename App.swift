@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 @main @MainActor final class Manager: NSObject, ObservableObject, NSApplicationDelegate {
   static func main() {
+    if LoginToggle.handleCommand() { return }
     let app = NSApplication.shared
     let delegate = Manager()
     app.delegate = delegate
@@ -40,7 +41,7 @@ import UniformTypeIdentifiers
     Timer.scheduledTimer(
       timeInterval: 2, target: self, selector: #selector(sync), userInfo: nil, repeats: true
     ).tolerance = 0.25
-    show()
+    if !LoginToggle.launchedAtLogin { show() }
   }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
@@ -254,6 +255,7 @@ struct Dashboard: View {
         "With iGameMeter enabled, run each 60-second sample on the same route. Change one setting between runs."
       ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       HStack {
+        LoginToggle()
         Text(model.status).font(.caption).lineLimit(2)
         Spacer()
         Button("Quit") { NSApp.terminate(nil) }

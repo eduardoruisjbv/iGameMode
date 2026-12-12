@@ -22,3 +22,7 @@ Copy WoW/iGameMeter to the Retail Interface/AddOns directory and enable it befor
 The meter samples UI OnUpdate intervals. It reports mean FPS, the reciprocal of the mean slowest 1% of intervals, p99 frame time and the number of intervals above 33 ms. These approximate UI pacing. They do not measure physical display presentation or input latency. No live gameplay gain has been established. For League use its built-in FPS display and the same replay segment.
 
 This utility complements [Apple Game Mode](https://support.apple.com/105118). It cannot enable High Power Mode on unsupported Macs or control CPU and GPU clocks. Inspired by [Feral GameMode](https://github.com/FeralInteractive/gamemode).
+
+## Open at login
+
+Move the app to its permanent location before enabling **Open at login**. macOS starts it in the background when you sign in. Turn the switch off to remove the login item. If approval is pending, choose **Review in Settings…**. Automatic scheduling follows your saved preference and requires a supported game in front.
