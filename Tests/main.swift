@@ -10,8 +10,11 @@ for title in Title.allCases {
     ? "SET useMaxFPS \"1\"\nSET maxFPS \"61\"\n" : "[General]\r\nWaitForVerticalSync=1\r\n"
   try source.write(to: url, atomically: true, encoding: .utf8)
   let tune = Tuning(title, file: url, folder: tmp)
-  try tune.change(to: title.options[0])
-  if title == .wow { try tune.change(to: 144) }
+  for cap in (title == .wow ? [30, 60, 75, 90, 120, 144, 165, 200] : [0]) {
+    try tune.change(to: cap)
+    let actual = try title.value(tune.read())
+    precondition(actual == cap)
+  }
   let modified = try tune.read()
   try (modified + "extra=1\n").write(to: url, atomically: true, encoding: .utf8)
   try tune.change(to: nil)

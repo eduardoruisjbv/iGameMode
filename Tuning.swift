@@ -13,7 +13,7 @@ enum Title: String, CaseIterable {
         : "/Applications/League of Legends.app/Contents/LoL/Config/game.cfg")
   }
   var key: String { self == .wow ? "maxFPS" : "WaitForVerticalSync" }
-  var options: [Int] { self == .wow ? [90, 120, 144, 165, 200] : [0] }
+  var options: [Int] { self == .wow ? [30, 60, 75, 90, 120, 144, 165, 200] : [0] }
   func pattern(_ key: String) throws -> NSRegularExpression {
     try NSRegularExpression(
       pattern: self == .wow
