@@ -41,3 +41,30 @@ for t in [6, 8, 10, 12] { precondition(policy.sample(cpu: 0.3, time: Double(t)))
 precondition(!policy.sample(cpu: 0.3, time: 14))
 precondition(AutoPolicy.cpuSeconds(getpid()) != nil)
 print("Automatic priority and exclusion tests passed")
+for title in Title.allCases {
+  let url = tmp.appending(path: "pacing")
+  let source =
+    title == .wow
+    ? "SET useMaxFPS \"1\"\nSET maxFPS \"75\"\nSET vsync \"0\"\n"
+    : "[General]\r\nFrameCapType=9\r\nWaitForVerticalSync=0\r\n"
+  try source.write(to: url, atomically: true, encoding: .utf8)
+  let tune = Tuning(title, file: url, folder: tmp)
+  for p in Pace.allCases {
+    try tune.pacing(p)
+    let result = try tune.read()
+    for (key, v) in p.values(title) {
+      let range = try title.field(result, key)
+      precondition((result as NSString).substring(with: range) == String(v))
+    }
+    precondition((try? tune.change(to: 0)) == nil)
+  }
+  try tune.pacing(nil)
+  let restored = try tune.read()
+  precondition(restored == source && !tune.paced)
+}
+precondition(
+  MatchStats(
+    "test",
+    "Average FPS: 60 fps\nAverage Frame Time: 16.67\nStdDev Frame Time: 2.1\nAve GPU Frame Time: 8.0\n"
+  )?.deviation == 2.1)
+print("Pacing tests passed", MatchStats.recent().count, "local matches")

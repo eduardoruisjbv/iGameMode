@@ -26,3 +26,17 @@ This utility complements [Apple Game Mode](https://support.apple.com/105118). It
 ## Open at login
 
 Move the app to its permanent location before enabling **Open at login**. macOS starts it in the background when you sign in. Turn the switch off to remove the login item. If approval is pending, choose **Review in Settings…**. Automatic scheduling follows your saved preference and requires a supported game in front.
+
+## Frame pacing
+
+Close the game and open **Frame pacing…**. Choose one game and apply a preset. The saved preset stays in the config until you restore it. **Restore previous** recovers the two settings in effect just before the first preset. It preserves earlier individual backups.
+
+| Preset | Target | V-Sync | Intended test |
+| --- | --- | --- | --- |
+| Smooth 60 | 16.67 ms | On | Steady presentation on a fixed 60 Hz display |
+| Capped 60 | 16.67 ms | Off | Compare latency and tearing at the same cap |
+| Fast 120 | 8.33 ms | Off | Test higher throughput if the machine can sustain it |
+
+These are game-native settings. The utility does not intercept graphics calls or schedule individual Metal frames. A target cannot guarantee stable delivery. League uses community-documented [FrameCapType codes](https://github.com/WelFedTed/LoL-Config/blob/master/MainWindow.xaml.cs) 5 and 7. Verify the actual cap in the video menu as client versions can differ. WoW requires an existing enabled foreground cap and a vsync setting.
+
+League summaries come from up to three recent completed local game logs. Frame time standard deviation includes spikes and may reflect loading or focus changes. In WoW, toggle the optional graph with `/igm graph`. Each column shows the longest UI frame interval in roughly 100 ms, clipped at 66 ms, with a white reference at 16.67 ms. The graph adds overhead, so keep it in the same state across comparison runs.

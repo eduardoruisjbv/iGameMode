@@ -182,6 +182,7 @@ import UniformTypeIdentifiers
 struct Dashboard: View {
   @ObservedObject var model: Manager
   @State private var cap = 120
+  @State private var pacingOpen = false
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       HStack {
@@ -227,7 +228,12 @@ struct Dashboard: View {
           }
         }.padding(6)
       }
-      Text("Game settings").font(.headline)
+      HStack {
+        Text("Game settings").font(.headline)
+        Spacer()
+        Button("Frame pacing…") { pacingOpen = true }
+          .sheet(isPresented: $pacingOpen) { PacingPanel(model: model) }
+      }
       ForEach(Title.allCases, id: \.self) { title in
         HStack {
           VStack(alignment: .leading) {
@@ -244,7 +250,7 @@ struct Dashboard: View {
             Button("Disable V-Sync") { model.edit(title, 0) }
           }
           Button("Restore") { model.edit(title, nil) }.disabled(!Tuning(title).saved)
-        }
+        }.disabled(Tuning(title).paced)
       }
       Text(
         "Edit with the game closed. Changes persist until restored. Higher caps can increase heat. Disabling V-Sync may cause tearing."
@@ -261,5 +267,100 @@ struct Dashboard: View {
         Button("Quit") { NSApp.terminate(nil) }
       }
     }.padding(22).frame(width: 490)
+  }
+}
+
+struct PacingPanel: View {
+  @ObservedObject var model: Manager
+  @Environment(\.dismiss) private var dismiss
+  @State private var game: Title = .wow
+  @State private var preset: Pace = .synced
+  @State private var history = [MatchStats]()
+  @State private var status = ""
+  @State private var current = ""
+  func refresh() {
+    let tune = Tuning(game)
+    current =
+      (try? tune.snapshot().name) ?? (tune.paced ? "Backup unreadable" : "No preset applied")
+    if game == .lol { history = MatchStats.recent() }
+  }
+  func apply(_ pace: Pace?) {
+    guard NSRunningApplication.runningApplications(withBundleIdentifier: game.id).isEmpty else {
+      status = "Quit the game first."
+      return
+    }
+    do {
+      try Tuning(game).pacing(pace)
+      status =
+        pace == nil
+        ? "Previous settings restored." : "Saved. Check the game's video menu after launch."
+      model.refresh()
+      refresh()
+    } catch { status = error.localizedDescription }
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      HStack {
+        Text("Frame pacing").font(.title2.bold())
+        Spacer()
+        Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+      }
+      Picker("Game", selection: $game) {
+        ForEach(Title.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+      }.pickerStyle(.segmented).labelsHidden()
+      Text("Saved settings · " + current).font(.headline)
+      Picker("Preset", selection: $preset) {
+        ForEach(Pace.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+      }.pickerStyle(.segmented).labelsHidden()
+      Text(preset.detail).fixedSize(horizontal: false, vertical: true)
+      Text(
+        "Uses the game's own limiter. Targets are not measured frame times. Restore before using individual controls."
+      ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      HStack {
+        Button("Restore previous") { apply(nil) }.disabled(!Tuning(game).paced)
+        Spacer()
+        Button("Apply " + preset.rawValue) { apply(preset) }.buttonStyle(.borderedProminent)
+      }
+      if !status.isEmpty {
+        Text(status).font(.callout).fixedSize(horizontal: false, vertical: true)
+      }
+      Divider()
+      if game == .lol {
+        Text("Recent League matches").font(.headline)
+        if history.isEmpty {
+          Text("No completed match logs found.")
+        } else {
+          Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 7) {
+            GridRow {
+              Text("Start")
+              Text("FPS")
+              Text("Mean")
+              Text("Std dev")
+              Text("GPU")
+            }
+            ForEach(history) { r in
+              GridRow {
+                Text(String(r.id.prefix(16)).replacingOccurrences(of: "T", with: " "))
+                Text(r.fps, format: .number.precision(.fractionLength(1)))
+                Text(String(format: "%.2f", r.mean))
+                Text(String(format: "%.2f", r.deviation))
+                Text(String(format: "%.2f", r.gpu))
+              }
+            }
+          }.monospacedDigit().font(.callout)
+        }
+        Text(
+          "Times in ms. Compare similar scenes at the same cap. Lower standard deviation means more consistent intervals. Match logs include outliers. Verify the FPS cap in League after each change."
+        ).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      } else {
+        Text("WoW · Compare two runs").font(.headline)
+        Text(
+          "Use /igm a and /igm b on the same route. /igm graph shows recent UI frame times. Compare p99 and 1% low at the same cap."
+        ).fixedSize(horizontal: false, vertical: true)
+      }
+    }.frame(width: 445).padding(22).onAppear { refresh() }.onChange(of: game) {
+      status = ""
+      refresh()
+    }
   }
 }

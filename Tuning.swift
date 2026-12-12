@@ -18,7 +18,7 @@ enum Title: String, CaseIterable {
     try NSRegularExpression(
       pattern: self == .wow
         ? #"(?im)^SET[ \t]+"# + key + #"[ \t]+"([0-9]+)"[ \t]*$"#
-        : #"(?im)^"# + key + #"=([01])[ \t]*$"#)
+        : #"(?im)^"# + key + #"=([0-9]+)[ \t]*$"#)
   }
   func field(_ text: String, _ key: String) throws -> NSRange {
     let found = try pattern(key).matches(in: text, range: NSRange(text.startIndex..., in: text))
@@ -68,6 +68,7 @@ struct Tuning {
   }
   var saved: Bool { FileManager.default.fileExists(atPath: backup.path) }
   func change(to target: Int?) throws {
+    guard !paced else { throw Problem("Restore frame pacing first.") }
     let text = try read()
     let now = try title.value(text)
     let previous =
