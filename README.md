@@ -3,6 +3,12 @@
 
 A SwiftUI menu bar experiment for World of Warcraft Retail and League of Legends on macOS. Test a frame cap, change V-Sync or reduce competition from selected apps. No root, network calls, injection or kernel extensions. MIT licensed.
 
+## Download for Mac
+
+[Download the Apple silicon beta](https://github.com/eduardoruisjbv/iGameMode/releases/tag/v0.1.0-beta.1) for macOS 26 or later. Open the DMG, drag the app to Applications, eject the image and launch from Applications. The optional WoW addon is in the disk image. Copy iGameMeter into the Retail Interface/AddOns folder with WoW closed.
+
+This community build is ad-hoc signed and has no Apple notarization. Gatekeeper may block the first launch. Verify the published SHA-256 checksum. If in doubt, build from source.
+
 ## Build
 
 Use Xcode 26 or newer on macOS 26 or later. Run `zsh build.sh` and open `iGameMode.app`. This builds and signs locally. The build runs config tests in a temporary directory and reads supported local game settings when present. To test the optional meter, run `lua Tests/Meter.lua`.

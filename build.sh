@@ -1,15 +1,19 @@
 #!/bin/zsh
 set -eu
+export MACOSX_DEPLOYMENT_TARGET=26.0
 cd "$(dirname "$0")"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 app="$stage/iGameMode.app"
 d="$app/Contents/MacOS"
 mkdir -p "$d"
-swiftc Tuning.swift Pacing.swift Policy.swift Tests/main.swift -o "$stage/tests"
+swiftc -target arm64-apple-macosx26.0 Tuning.swift Pacing.swift Policy.swift Tests/main.swift -o "$stage/tests"
 "$stage/tests"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <plist version="1.0"><dict>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>CFBundleIdentifier</key><string>io.github.eduardoruisjbv.iGameMode</string>
 <key>CFBundleName</key><string>iGameMode</string>
 <key>CFBundleExecutable</key><string>iGameMode</string>
@@ -21,8 +25,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 PLIST
 mkdir -p "$app/Contents/Resources"
 xcrun actool Game.icon --compile "$app/Contents/Resources" --app-icon Game --platform macosx --minimum-deployment-target 26.0 --output-partial-info-plist "$stage/icons.plist"
-swiftc -O -parse-as-library Worker.swift -o "$d/PolicyWorker"
-swiftc -O Tuning.swift Pacing.swift Policy.swift Login.swift App.swift -o "$d/iGameMode"
+swiftc -target arm64-apple-macosx26.0 -O -parse-as-library Worker.swift -o "$d/PolicyWorker"
+swiftc -target arm64-apple-macosx26.0 -O Tuning.swift Pacing.swift Policy.swift Login.swift App.swift -o "$d/iGameMode"
 codesign --force --deep -s - "$app"
 codesign --verify --strict --deep "$app"
 ditto "$app" "iGameMode.app"
