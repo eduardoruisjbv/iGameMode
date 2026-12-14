@@ -270,7 +270,7 @@ struct Dashboard: View {
           ) { model.persist() }
           Text(
             "While a game is in front, busy browsers, productivity apps and apps you add get lower priority. Excluded apps keep normal priority."
-          ).foregroundStyle(.secondary)
+          ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
           Text(model.preview).font(.caption).foregroundStyle(.secondary).lineLimit(2).help(
             model.preview)
           if !model.additions.isEmpty {

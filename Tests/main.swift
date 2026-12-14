@@ -63,7 +63,7 @@ for source in [
   try bk.change(to: 15)
   let applied = try BackgroundCap.values(String(contentsOf: url, encoding: .utf8))
   let label = try bk.label()
-  precondition(applied == [1, 15] && label == "Background 15 FPS")
+  precondition(applied == [1, 15] && label == "15 FPS cap")
   try bk.change(to: 10)
   try bk.change(to: nil)
   let restored = try String(contentsOf: url, encoding: .utf8)

@@ -142,8 +142,8 @@ struct BackgroundCap {
   var saved: Bool { FileManager.default.fileExists(atPath: backup.path) }
   func label() throws -> String {
     let v = try Self.values(tuning.read())
-    if v[0] == 0 { return "Background cap off" }
-    return v[1].map { "Background \($0) FPS" } ?? "Background cap · game default"
+    if v[0] == 0 { return "No cap" }
+    return v[1].map { "\($0) FPS cap" } ?? "Game default"
   }
   func change(to target: Int?) throws {
     let text = try tuning.read()
