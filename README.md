@@ -13,6 +13,17 @@ This community build is ad-hoc signed and has no Apple notarization. Gatekeeper 
 
 Use Xcode 26 or newer on macOS 26 or later. Run `zsh build.sh` and open `iGameMode.app`. This builds and signs locally. The build runs config tests in a temporary directory and reads supported local game settings when present. To test the optional meter, run `lua Tests/Meter.lua`.
 
+## Game sessions
+
+A session starts when a game comes to the front and ends when it quits, or after five minutes in the background.
+
+- **Game service.** Turn it on and allow iGameMode once in System Settings › General › Login Items & Extensions. During a session it takes down AWDL, the radio AirDrop and Continuity use to scan, which causes most Wi-Fi ping spikes on a Mac, and gives Spotlight indexing, photo and media analysis, backups and software updates background priority. A running Time Machine backup is stopped and runs again at its next schedule. Everything returns when the session ends, the app quits or hangs (about 10 seconds), or the service stops. AirDrop and Handoff are unavailable during the session.
+- **Network.** iGameMode sends one ping per second to your router and, once the game connects, to its server, and warns about 2.4 GHz or a weak signal. Some servers do not answer pings.
+- **Focus.** With Run Focus shortcuts on, iGameMode runs your shortcuts named “iGameMode Focus On” and “iGameMode Focus Off” (built with the Set Focus action) at the start and end.
+- **Last session.** Peak CPU and GPU temperatures (with iFan Control open), time throttled, server and Wi-Fi latency, and the background apps that used the most CPU. The last 10 sessions are kept.
+
+Charge holding is not included: this Mac's firmware has no key to pause charging, only one that disconnects the charger, which would cycle the battery while you play.
+
 ## Controls
 
 - **Automatically lower background priority** is on by default. While a game is frontmost, iGameMode checks the main processes of [supported browsers and productivity apps](Policy.swift) every two seconds. **Eligible** lists candidates, not necessarily affected apps. A process needs at least 5% of one CPU core for two consecutive intervals. Five intervals below 2% release the policy. These are starting thresholds, not benchmarked performance targets. Renderer helpers are outside the sample. A game is World of Warcraft, a League match, an app in a games category or a Steam game, the same detection iFan Control uses.

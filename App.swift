@@ -1,3 +1,4 @@
+import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -26,6 +27,23 @@ import UniformTypeIdentifiers
   var samples = [Int32: AutoPolicy]()
   @Published var preview = "No supported apps open"
   var failed = Set<Int32>()
+  var play: Play?
+  let service = SMAppService.daemon(plistName: Boost.daemon)
+  @Published var serviceStatus = SMAppService.Status.notRegistered
+  @Published var network: String?
+  @Published var reports =
+    (UserDefaults.standard.data(forKey: "reports")).flatMap {
+      try? JSONDecoder().decode([Report].self, from: $0)
+    } ?? []
+  @Published var awdl = UserDefaults.standard.object(forKey: "awdl") as? Bool ?? true {
+    didSet { UserDefaults.standard.set(awdl, forKey: "awdl") }
+  }
+  @Published var quiet = UserDefaults.standard.object(forKey: "quiet") as? Bool ?? true {
+    didSet { UserDefaults.standard.set(quiet, forKey: "quiet") }
+  }
+  @Published var focus = UserDefaults.standard.bool(forKey: "focus") {
+    didSet { UserDefaults.standard.set(focus, forKey: "focus") }
+  }
   func applicationDidFinishLaunching(_ notification: Notification) {
     signal(SIGPIPE, SIG_IGN)
     item.button?.image = NSImage(
@@ -52,7 +70,10 @@ import UniformTypeIdentifiers
     show()
     return true
   }
-  func applicationWillTerminate(_ n: Notification) { clear() }
+  func applicationWillTerminate(_ n: Notification) {
+    clear()
+    finish()
+  }
   @objc func show() {
     refresh()
     panel.makeKeyAndOrderFront(nil)
@@ -86,12 +107,16 @@ import UniformTypeIdentifiers
         as? String)
   }
   // iFan Control publishes its readings every 3 s; older data means it is closed.
-  func readFan() -> String? {
+  func fanValues() -> [String: Any]? {
     let id = "io.github.eduardoruisjbv.iFanControl" as CFString
     CFPreferencesAppSynchronize(id)
     guard let d = CFPreferencesCopyAppValue("live" as CFString, id) as? [String: Any],
       let time = d["time"] as? Double, abs(Date().timeIntervalSince1970 - time) < 10
     else { return nil }
+    return d
+  }
+  func readFan() -> String? {
+    guard let d = fanValues() else { return nil }
     let temps = [("CPU", "cpu"), ("GPU", "gpu"), ("Battery", "battery")].compactMap { name, key in
       (d[key] as? Double).flatMap { $0 > 0 ? name + " " + String(format: "%.0f°", $0) : nil }
     }
@@ -159,7 +184,10 @@ import UniformTypeIdentifiers
     for (_, pipe) in old.values { try? pipe.fileHandleForWriting.close() }
   }
   @objc func sync() {
-    let game = NSWorkspace.shared.frontmostApplication.flatMap {
+    let front = NSWorkspace.shared.frontmostApplication
+    track(front)
+    if serviceStatus != service.status { serviceStatus = service.status }
+    let game = front.flatMap {
       Manager.isGame($0) ? $0.localizedName ?? $0.bundleIdentifier : nil
     }
     if self.game != game {
@@ -261,6 +289,7 @@ struct Dashboard: View {
         Spacer()
         Button("Refresh", systemImage: "arrow.clockwise") { model.refresh() }.labelStyle(.iconOnly)
       }
+      SessionBox(model: model)
       GroupBox {
         VStack(alignment: .leading, spacing: 12) {
           Toggle("Automatically lower background priority", isOn: $model.enabled).toggleStyle(
@@ -360,6 +389,55 @@ struct Dashboard: View {
         Button("Quit") { NSApp.terminate(nil) }
       }
     }.padding(22).frame(width: 490)
+  }
+}
+
+struct SessionBox: View {
+  @ObservedObject var model: Manager
+  var body: some View {
+    GroupBox {
+      VStack(alignment: .leading, spacing: 10) {
+        if let n = model.network {
+          Text(n).font(.callout).monospacedDigit().foregroundStyle(.secondary)
+        }
+        HStack {
+          Toggle(
+            "Game service",
+            isOn: Binding(
+              get: { [.enabled, .requiresApproval].contains(model.serviceStatus) },
+              set: { model.setService($0) })
+          ).toggleStyle(.switch)
+          Spacer()
+          if model.serviceStatus == .requiresApproval {
+            Button("Approve in Settings…") { SMAppService.openSystemSettingsLoginItems() }
+          }
+        }
+        Group {
+          Toggle("Pause AirDrop and Continuity Wi-Fi scans", isOn: $model.awdl)
+          Toggle("Quiet indexing, backups and photo analysis", isOn: $model.quiet)
+        }.disabled(model.serviceStatus != .enabled)
+        Text(
+          "Approved once in Login Items, the service pauses the AWDL radio behind most Wi-Fi ping spikes and slows system background work while you play. Everything returns when the game quits or iGameMode closes."
+        ).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Toggle("Run Focus shortcuts", isOn: $model.focus)
+        if model.focus {
+          HStack {
+            Text("Create “iGameMode Focus On” and “iGameMode Focus Off” in Shortcuts with Set Focus.")
+              .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Button("Open Shortcuts") {
+              NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Shortcuts.app"))
+            }
+          }
+        }
+        if let r = model.reports.first {
+          Divider()
+          Text("Last session").font(.headline)
+          ForEach(r.lines, id: \.self) {
+            Text($0).font(.callout).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+          }
+        }
+      }.padding(6)
+    }
   }
 }
 

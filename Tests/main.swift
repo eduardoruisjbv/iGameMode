@@ -112,3 +112,13 @@ print("Pacing tests passed", MatchStats.recent().count, "local matches")
 
 precondition(Pace.display.values(.wow) == ["maxFPS": 120, "vsync": 1])
 precondition(Pace.display.values(.lol) == ["FrameCapType": 7, "WaitForVerticalSync": 1])
+
+precondition(remoteHost("p1\nn192.168.0.5:5000->192.168.0.1:53\nn*:5353\nn10.0.0.2:6000->45.7.36.20:5102\n") == "45.7.36.20")
+precondition(remoteHost("n127.0.0.1:1->127.0.0.1:2\n") == nil)
+var lat = Latency()
+for ms in [10.0, 12, nil, 30, 11] { lat.add(ms) }
+precondition(lat.replies.count == 4 && lat.loss == 20 && lat.p95 == 30 && lat.average == 15.75)
+precondition(Latency().summary == nil && Boost(pid: 500, awdl: true, quiet: false).valid && !Boost(pid: 1, awdl: true, quiet: true).valid)
+let boost = try! JSONEncoder().encode(Boost(pid: 500, awdl: true, quiet: true))
+precondition(try! JSONDecoder().decode(Boost.self, from: boost) == Boost(pid: 500, awdl: true, quiet: true))
+print("Session, latency and server detection checks passed")
