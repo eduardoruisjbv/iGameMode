@@ -48,7 +48,7 @@ extension Manager {
     // The game connects to its server some seconds after launch; look again for a minute.
     if p.serverHost == nil, p.lookups < 12, Date().timeIntervalSince(p.start) > 10 {
       p.lookups += 1
-      p.serverHost = remoteHost(shell("/usr/sbin/lsof", "-nP", "-a", "-p", String(p.pid), "-iUDP", "-Fn"))
+      p.serverHost = remoteHost(shell("/usr/sbin/lsof", "-nP", "-a", "-p", String(p.pid), "-i", "-Fn"))
     }
     writeBoost()
     let w = p.wifi.replies.suffix(5), s = p.server.replies.suffix(5)

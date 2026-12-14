@@ -73,17 +73,21 @@ func name(_ pid: pid_t) -> String {
   var b = [CChar](repeating: 0, count: 64)
   return proc_name(pid, &b, 64) > 0 ? String(cString: b) : ""
 }
-// The first public address a process talks to over UDP, from lsof output with -Fn.
+// The newest public game connection from lsof -Fn output: LoL plays over UDP, WoW over TCP.
+// Web, DNS and IPv6 links (launcher, CDN, telemetry) are skipped.
 func remoteHost(_ lsof: String) -> String? {
+  var found: String?
   for line in lsof.split(separator: "\n") where line.hasPrefix("n") && line.contains("->") {
-    let host = String(line.split(separator: "->").last?.split(separator: ":").first ?? "")
+    let remote = line.split(separator: "->").last?.split(separator: ":") ?? []
+    guard remote.count == 2, !["80", "443", "53"].contains(remote[1]) else { continue }
+    let host = String(remote[0])
     let p = host.split(separator: ".").compactMap { Int($0) }
     guard p.count == 4 else { continue }
     let local = p[0] == 10 || p[0] == 127 || (p[0] == 192 && p[1] == 168)
       || (p[0] == 172 && (16...31).contains(p[1])) || (p[0] == 169 && p[1] == 254) || p[0] >= 224
-    if !local { return host }
+    if !local { found = host }
   }
-  return nil
+  return found
 }
 // One unprivileged ICMP echo (macOS allows datagram ICMP sockets). Milliseconds, or nil if lost.
 func echo(_ host: String, _ seq: UInt16) -> Double? {

@@ -115,6 +115,7 @@ precondition(Pace.display.values(.lol) == ["FrameCapType": 7, "WaitForVerticalSy
 
 precondition(remoteHost("p1\nn192.168.0.5:5000->192.168.0.1:53\nn*:5353\nn10.0.0.2:6000->45.7.36.20:5102\n") == "45.7.36.20")
 precondition(remoteHost("n127.0.0.1:1->127.0.0.1:2\n") == nil)
+precondition(remoteHost("n172.20.10.3:1->2.17.167.166:80\nn172.20.10.3:2->37.244.2.189:3724\nn172.20.10.3:3->34.117.122.6:443\nn172.20.10.3:4->66.40.177.102:3724\n") == "66.40.177.102")
 var lat = Latency()
 for ms in [10.0, 12, nil, 30, 11] { lat.add(ms) }
 precondition(lat.replies.count == 4 && lat.loss == 20 && lat.p95 == 30 && lat.average == 15.75)
