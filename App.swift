@@ -11,10 +11,14 @@ import UniformTypeIdentifiers
   }
   let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   var panel: NSWindow!
-  @Published var front: Title?
+  @Published var game: String?
+  @Published var live: String?
+  @Published var background = "Checking…"
   @Published var enabled = UserDefaults.standard.object(forKey: "enabled") as? Bool ?? true
   @Published var exceptions =
     (UserDefaults.standard.dictionary(forKey: "exceptions") as? [String: String]) ?? [:]
+  @Published var additions =
+    (UserDefaults.standard.dictionary(forKey: "additions") as? [String: String]) ?? [:]
   @Published var status = "Ready"
   @Published var readings: [Title: String] = [:]
   @Published var workers: [Int32: (Process, Pipe)] = [:]
@@ -60,6 +64,39 @@ import UniformTypeIdentifiers
       let config = Tuning(t)
       readings[t] = (try? t.label(t.value(config.read()))) ?? "Unavailable"
     }
+    background = (try? BackgroundCap().label()) ?? "Background cap unavailable"
+  }
+  func editBackground(_ n: Int?) {
+    guard NSRunningApplication.runningApplications(withBundleIdentifier: Title.wow.id).isEmpty
+    else {
+      status = "Quit the game before editing."
+      return
+    }
+    do {
+      try BackgroundCap().change(to: n)
+      status = n == nil ? "Original setting restored." : "Saved. Applies at next launch."
+    } catch { status = error.localizedDescription }
+    refresh()
+  }
+  static func isGame(_ app: NSRunningApplication) -> Bool {
+    guard let id = app.bundleIdentifier, let url = app.bundleURL else { return false }
+    return AutoPolicy.isGame(
+      id: id, path: url.path,
+      category: Bundle(url: url)?.object(forInfoDictionaryKey: "LSApplicationCategoryType")
+        as? String)
+  }
+  // iFan Control publishes its readings every 3 s; older data means it is closed.
+  func readFan() -> String? {
+    let id = "io.github.eduardoruisjbv.iFanControl" as CFString
+    CFPreferencesAppSynchronize(id)
+    guard let d = CFPreferencesCopyAppValue("live" as CFString, id) as? [String: Any],
+      let time = d["time"] as? Double, abs(Date().timeIntervalSince1970 - time) < 10
+    else { return nil }
+    let temps = [("CPU", "cpu"), ("GPU", "gpu"), ("Battery", "battery")].compactMap { name, key in
+      (d[key] as? Double).flatMap { $0 > 0 ? name + " " + String(format: "%.0f°", $0) : nil }
+    }
+    let profile = (d["profile"] as? String).flatMap { $0.isEmpty ? nil : "iFan " + $0 }
+    return (temps + [profile ?? "iFan monitoring"]).joined(separator: " · ")
   }
   func edit(_ title: Title, _ n: Int?) {
     guard NSRunningApplication.runningApplications(withBundleIdentifier: title.id).isEmpty else {
@@ -79,7 +116,7 @@ import UniformTypeIdentifiers
     guard picker.runModal() == .OK, let url = picker.url,
       let id = Bundle(url: url)?.bundleIdentifier
     else { return }
-    guard AutoPolicy.candidates.contains(id) else {
+    guard AutoPolicy.candidates.contains(id) || additions[id] != nil else {
       status = "Already protected. This app is never targeted."
       return
     }
@@ -87,9 +124,31 @@ import UniformTypeIdentifiers
     exceptions[id] = url.deletingPathExtension().lastPathComponent
     persist()
   }
+  func include() {
+    let picker = NSOpenPanel()
+    picker.allowedContentTypes = [.applicationBundle]
+    picker.directoryURL = URL(fileURLWithPath: "/Applications")
+    guard picker.runModal() == .OK, let url = picker.url, let bundle = Bundle(url: url),
+      let id = bundle.bundleIdentifier
+    else { return }
+    let category = bundle.object(forInfoDictionaryKey: "LSApplicationCategoryType") as? String
+    if AutoPolicy.isGame(id: id, path: url.path, category: category) || url.path.hasPrefix("/System/")
+      || id == Bundle.main.bundleIdentifier
+    {
+      status = "Games and system apps are never targeted."
+      return
+    }
+    exceptions[id] = nil
+    if !AutoPolicy.candidates.contains(id) {
+      additions[id] = url.deletingPathExtension().lastPathComponent
+    }
+    status = "Added to priority changes."
+    persist()
+  }
   func persist() {
     UserDefaults.standard.set(enabled, forKey: "enabled")
     UserDefaults.standard.set(exceptions, forKey: "exceptions")
+    UserDefaults.standard.set(additions, forKey: "additions")
     failed.removeAll()
     sync()
   }
@@ -100,12 +159,16 @@ import UniformTypeIdentifiers
     for (_, pipe) in old.values { try? pipe.fileHandleForWriting.close() }
   }
   @objc func sync() {
-    let game = Title.allCases.first {
-      $0.id == NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+    let game = NSWorkspace.shared.frontmostApplication.flatMap {
+      Manager.isGame($0) ? $0.localizedName ?? $0.bundleIdentifier : nil
     }
-    if front != game {
-      front = game
+    if self.game != game {
+      self.game = game
       failed.removeAll()
+    }
+    if panel.isVisible {
+      let fan = readFan()
+      if live != fan { live = fan }
     }
     let heat = ["Nominal", "Fair", "Serious", "Critical"][
       min(3, ProcessInfo.processInfo.thermalState.rawValue)]
@@ -118,7 +181,7 @@ import UniformTypeIdentifiers
     let apps = NSWorkspace.shared.runningApplications.filter { app in
       guard let id = app.bundleIdentifier, app.activationPolicy == .regular, !app.isTerminated
       else { return false }
-      return AutoPolicy.eligible(id, exceptions: exceptions)
+      return AutoPolicy.eligible(id, exceptions: exceptions, additions: additions)
     }
     let names = apps.compactMap { $0.localizedName }.sorted().joined(separator: ", ")
     let line = names.isEmpty ? "No eligible apps open" : "Eligible: " + names
@@ -182,14 +245,18 @@ import UniformTypeIdentifiers
 struct Dashboard: View {
   @ObservedObject var model: Manager
   @State private var cap = 120
+  @State private var backgroundCap = 15
   @State private var pacingOpen = false
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       HStack {
         Image(systemName: "gamecontroller.fill").font(.largeTitle).foregroundStyle(.tint)
         VStack(alignment: .leading) {
-          Text(model.front?.rawValue ?? "Waiting for a game").font(.title3.bold())
+          Text(model.game ?? "Waiting for a game").font(.title3.bold())
           Text("Thermal state · " + model.thermal).foregroundStyle(.secondary)
+          if let live = model.live {
+            Text(live).font(.callout).monospacedDigit().foregroundStyle(.secondary)
+          }
         }
         Spacer()
         Button("Refresh", systemImage: "arrow.clockwise") { model.refresh() }.labelStyle(.iconOnly)
@@ -202,10 +269,23 @@ struct Dashboard: View {
             of: model.enabled
           ) { model.persist() }
           Text(
-            "While WoW or League is in front, busy browsers and productivity apps get lower priority. Excluded apps keep normal priority."
+            "While a game is in front, busy browsers, productivity apps and apps you add get lower priority. Excluded apps keep normal priority."
           ).foregroundStyle(.secondary)
           Text(model.preview).font(.caption).foregroundStyle(.secondary).lineLimit(2).help(
             model.preview)
+          if !model.additions.isEmpty {
+            Text("Added apps").font(.headline)
+            ForEach(model.additions.keys.sorted(), id: \.self) { id in
+              HStack {
+                Text(model.additions[id] ?? id)
+                Spacer()
+                Button("Remove") {
+                  model.additions[id] = nil
+                  model.persist()
+                }
+              }
+            }
+          }
           if !model.exceptions.isEmpty {
             Text("Excluded apps").font(.headline)
             ScrollView {
@@ -222,6 +302,7 @@ struct Dashboard: View {
             }.frame(height: min(95, CGFloat(model.exceptions.count) * 32))
           }
           HStack {
+            Button("Add app…") { model.include() }
             Button("Exclude app…") { model.add() }
             Spacer()
             Text("\(model.workers.count) reduced").foregroundStyle(.secondary)
@@ -251,6 +332,18 @@ struct Dashboard: View {
           }
           Button("Restore") { model.edit(title, nil) }.disabled(!Tuning(title).saved)
         }.disabled(Tuning(title).paced)
+      }
+      HStack {
+        VStack(alignment: .leading) {
+          Text("WoW in the background").bold()
+          Text(model.background).foregroundStyle(.secondary)
+        }
+        Spacer()
+        Picker("Background cap", selection: $backgroundCap) {
+          ForEach(BackgroundCap.options, id: \.self) { Text("\($0) FPS").tag($0) }
+        }.labelsHidden().frame(width: 105)
+        Button("Apply") { model.editBackground(backgroundCap) }
+        Button("Restore") { model.editBackground(nil) }.disabled(!BackgroundCap().saved)
       }
       Text(
         "Edit with the game closed. Changes persist until restored. Higher caps can increase heat. Disabling V-Sync may cause tearing."

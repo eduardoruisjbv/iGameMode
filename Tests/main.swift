@@ -33,6 +33,47 @@ precondition(!AutoPolicy.eligible(chrome, exceptions: [chrome: "Chrome"]))
 for id in [Title.wow.id, Title.lol.id, "com.apple.finder", "net.whatsapp.WhatsApp", "unknown"] {
   precondition(!AutoPolicy.eligible(id, exceptions: [:]))
 }
+let added = ["com.spotify.client": "Spotify"]
+precondition(AutoPolicy.eligible("com.spotify.client", exceptions: [:], additions: added))
+precondition(
+  !AutoPolicy.eligible("com.spotify.client", exceptions: added, additions: added))
+precondition(AutoPolicy.isGame(id: Title.lol.id, path: "/Applications/x.app", category: nil))
+precondition(
+  AutoPolicy.isGame(
+    id: "a.b", path: "/Users/x/Library/Application Support/Steam/steamapps/common/G/G.app",
+    category: nil))
+precondition(
+  AutoPolicy.isGame(id: "a.b", path: "/Applications/G.app", category: "public.app-category.games"))
+precondition(
+  AutoPolicy.isGame(
+    id: "a.b", path: "/Applications/G.app", category: "public.app-category.action-games"))
+precondition(
+  !AutoPolicy.isGame(
+    id: "com.google.Chrome", path: "/Applications/Chrome.app",
+    category: "public.app-category.productivity"))
+
+// Background cap: lines are added when missing and restored byte for byte.
+for source in [
+  "SET useMaxFPS \"1\"\nSET maxFPS \"60\"\n",
+  "SET maxFPSBk \"30\"\nSET useMaxFPS \"1\"\nSET useMaxFPSBk \"0\"\n",
+] {
+  let url = tmp.appending(path: "bk.wtf")
+  try source.write(to: url, atomically: true, encoding: .utf8)
+  let bk = BackgroundCap(file: url, folder: tmp)
+  try bk.change(to: 15)
+  let applied = try BackgroundCap.values(String(contentsOf: url, encoding: .utf8))
+  let label = try bk.label()
+  precondition(applied == [1, 15] && label == "Background 15 FPS")
+  try bk.change(to: 10)
+  try bk.change(to: nil)
+  let restored = try String(contentsOf: url, encoding: .utf8)
+  precondition(restored == source && !bk.saved)
+  try bk.change(to: 20)
+  try (source + "SET maxFPSBk \"5\"\n").write(to: url, atomically: true, encoding: .utf8)
+  precondition((try? bk.change(to: nil)) == nil)
+  try FileManager.default.removeItem(at: bk.backup)
+}
+print("Background cap and game detection checks passed")
 var policy = AutoPolicy()
 precondition(!policy.sample(cpu: 0, time: 0))
 precondition(!policy.sample(cpu: 0.15, time: 2))

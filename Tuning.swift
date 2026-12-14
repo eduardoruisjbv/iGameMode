@@ -107,3 +107,79 @@ struct Tuning {
     if target == nil { try FileManager.default.removeItem(at: backup) }
   }
 }
+
+// WoW caps itself while in the background. A lower cap cools the Mac while you alt-tab.
+// The lines may be missing (WoW then uses its default), so they are added and removed as needed.
+struct BackgroundCap {
+  static let options = [10, 15, 20, 30]
+  static let keys = ["useMaxFPSBk", "maxFPSBk"]
+  let tuning: Tuning
+  let backup: URL
+  struct Record: Codable {
+    let original: [Int?]
+    let applied: [Int?]
+  }
+  init(file: URL? = nil, folder: URL? = nil) {
+    tuning = Tuning(.wow, file: file, folder: folder)
+    backup = tuning.backup.deletingLastPathComponent().appending(path: "maxFPSBk.json")
+  }
+  static func line(_ text: String, _ key: String) throws -> NSTextCheckingResult? {
+    let found = try NSRegularExpression(
+      pattern: #"(?im)^SET[ \t]+"# + key + #"[ \t]+"([0-9]+)"[ \t]*(\r?\n|$)"#
+    ).matches(in: text, range: NSRange(text.startIndex..., in: text))
+    guard found.count <= 1 else { throw Problem("Ambiguous setting: " + key) }
+    return found.first
+  }
+  static func values(_ text: String) throws -> [Int?] {
+    try keys.map { key in
+      try line(text, key).map { m in
+        guard let n = Int((text as NSString).substring(with: m.range(at: 1))), (0...1000).contains(n)
+        else { throw Problem("Unsupported setting.") }
+        return n
+      }
+    }
+  }
+  var saved: Bool { FileManager.default.fileExists(atPath: backup.path) }
+  func label() throws -> String {
+    let v = try Self.values(tuning.read())
+    if v[0] == 0 { return "Background cap off" }
+    return v[1].map { "Background \($0) FPS" } ?? "Background cap · game default"
+  }
+  func change(to target: Int?) throws {
+    let text = try tuning.read()
+    let now = try Self.values(text)
+    let prior = saved ? try JSONDecoder().decode(Record.self, from: Data(contentsOf: backup)) : nil
+    if let prior, now != prior.applied && now != prior.original {
+      throw Problem("The game changed this setting. No edits made.")
+    }
+    guard target != nil || prior != nil else { throw Problem("Nothing to restore.") }
+    if let target, !Self.options.contains(target) { throw Problem("Unsupported preset.") }
+    let original = prior?.original ?? now
+    let desired = target.map { [1, $0] } ?? original
+    var result = text
+    for (key, value) in zip(Self.keys, desired) {
+      let entry = value.map { "SET " + key + " \"" + String($0) + "\"\n" } ?? ""
+      if let m = try Self.line(result, key) {
+        result = (result as NSString).replacingCharacters(in: m.range, with: entry)
+      } else if !entry.isEmpty {
+        result += (result.isEmpty || result.hasSuffix("\n") ? "" : "\n") + entry
+      }
+    }
+    guard try tuning.read() == text else { throw Problem("Config changed during edit.") }
+    if target != nil {
+      try FileManager.default.createDirectory(
+        at: backup.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try JSONEncoder().encode(Record(original: original, applied: desired)).write(
+        to: backup, options: .atomic)
+    }
+    do { try result.write(to: tuning.url, atomically: true, encoding: .utf8) } catch {
+      if let prior {
+        try JSONEncoder().encode(prior).write(to: backup, options: .atomic)
+      } else {
+        try? FileManager.default.removeItem(at: backup)
+      }
+      throw error
+    }
+    if target == nil { try FileManager.default.removeItem(at: backup) }
+  }
+}

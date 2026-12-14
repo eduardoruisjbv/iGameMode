@@ -10,8 +10,15 @@ struct AutoPolicy {
     "com.microsoft.Word", "com.microsoft.Excel", "com.microsoft.Powerpoint",
     "com.apple.iWork.Pages", "com.apple.iWork.Numbers", "com.apple.iWork.Keynote",
   ]
-  static func eligible(_ id: String, exceptions: [String: String]) -> Bool {
-    candidates.contains(id) && exceptions[id] == nil
+  static func eligible(
+    _ id: String, exceptions: [String: String], additions: [String: String] = [:]
+  ) -> Bool {
+    (candidates.contains(id) || additions[id] != nil) && exceptions[id] == nil
+  }
+  // Same detection as iFan Control: iGameMode's titles, apps in a games category, Steam games.
+  static func isGame(id: String, path: String, category: String?) -> Bool {
+    Title.allCases.contains { $0.id == id } || path.contains("/steamapps/")
+      || category?.contains("games") == true
   }
   private var previous: (Double, Double)?
   private var high = 0, low = 0

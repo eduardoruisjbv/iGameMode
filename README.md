@@ -15,10 +15,11 @@ Use Xcode 26 or newer on macOS 26 or later. Run `zsh build.sh` and open `iGameMo
 
 ## Controls
 
-- **Automatically lower background priority** is on by default. While WoW or a League match is frontmost, iGameMode checks the main processes of [supported browsers and productivity apps](Policy.swift) every two seconds. **Eligible** lists candidates, not necessarily affected apps. A process needs at least 5% of one CPU core for two consecutive intervals. Five intervals below 2% release the policy. These are starting thresholds, not benchmarked performance targets. Renderer helpers are outside the sample.
-- **Exclude app…** protects a chosen app from priority changes. Exceptions persist across launches. Unknown apps, games and system services are skipped. Exclude browsers you use for voice or video calls. Earlier target lists are ignored on upgrade. The existing on/off preference is preserved.
+- **Automatically lower background priority** is on by default. While a game is frontmost, iGameMode checks the main processes of [supported browsers and productivity apps](Policy.swift) every two seconds. **Eligible** lists candidates, not necessarily affected apps. A process needs at least 5% of one CPU core for two consecutive intervals. Five intervals below 2% release the policy. These are starting thresholds, not benchmarked performance targets. Renderer helpers are outside the sample. A game is World of Warcraft, a League match, an app in a games category or a Steam game, the same detection iFan Control uses.
+- **Add app…** puts another app on the list, for example a chat or music app. Games and system apps cannot be added. **Exclude app…** protects a chosen app from priority changes. Exceptions persist across launches. Unknown apps, games and system services are skipped. Exclude browsers you use for voice or video calls. Earlier target lists are ignored on upgrade. The existing on/off preference is preserved.
 - Switching away, sleeping or quitting requests normal priority again. Workers also exit after losing their connection or eight seconds without a heartbeat. If a worker is forcibly killed, restart the affected app. Avoid combining priority tools.
 - With the game closed, adjust an existing enabled WoW foreground FPS cap or disable League V-Sync. Higher caps can increase heat and disabling sync may cause tearing. These changes persist. **Restore** recovers the original value from ~/Library/Application Support/iGameMode while preserving unrelated edits. If an external change conflicts, use the game's settings. Clients may overwrite local settings on launch.
+- **WoW in the background** sets the frame cap WoW uses while it is not the active window. A cap of 10–20 FPS keeps the Mac cooler while you switch to other apps. If the lines are missing, WoW uses its default; **Restore** puts back the exact original lines.
 - Supported paths are /Applications/World of Warcraft/_retail_/WTF/Config.wtf and /Applications/League of Legends.app/Contents/LoL/Config/game.cfg. The League setting requires a writable installation. Use Refresh to check the file after quitting the game.
 
 ## Measure in WoW
@@ -27,7 +28,7 @@ Copy WoW/iGameMeter to the Retail Interface/AddOns directory and enable it befor
 
 The meter samples UI OnUpdate intervals. It reports mean FPS, the reciprocal of the mean slowest 1% of intervals, p99 frame time and the number of intervals above 33 ms. These approximate UI pacing. They do not measure physical display presentation or input latency. No live gameplay gain has been established. For League use its built-in FPS display and the same replay segment.
 
-This utility complements [Apple Game Mode](https://support.apple.com/105118). It cannot enable High Power Mode on unsupported Macs or control CPU and GPU clocks. Inspired by [Feral GameMode](https://github.com/FeralInteractive/gamemode).
+This utility complements [Apple Game Mode](https://support.apple.com/105118). It cannot enable High Power Mode on unsupported Macs or control CPU and GPU clocks. With [iFan Control](https://github.com/eduardoruisjbv/iFan-Control) running, the panel also shows CPU, GPU and battery temperatures and the active fan profile. Inspired by [Feral GameMode](https://github.com/FeralInteractive/gamemode).
 
 ## Open at login
 
