@@ -5,7 +5,7 @@ A SwiftUI menu bar experiment for World of Warcraft Retail and League of Legends
 
 ## Download for Mac
 
-[Download the Apple silicon beta](https://github.com/eduardoruisjbv/iGameMode/releases/tag/v0.1.0-beta.1) for macOS 26 or later. Open the DMG, drag the app to Applications, eject the image and launch from Applications. The optional WoW addon is in the disk image. Copy iGameMeter into the Retail Interface/AddOns folder with WoW closed.
+[Download the Apple silicon beta](https://github.com/eduardoruisjbv/iGameMode/releases/tag/v0.2.0-beta.1) for macOS 26 or later. Open the DMG, drag the app to Applications, eject the image and launch from Applications. The optional WoW addon is in the disk image. Copy iGameMeter into the Retail Interface/AddOns folder with WoW closed.
 
 This community build is ad-hoc signed and has no Apple notarization. Gatekeeper may block the first launch. Verify the published SHA-256 checksum. If in doubt, build from source.
 

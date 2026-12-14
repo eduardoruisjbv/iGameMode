@@ -11,8 +11,8 @@ swiftc -target arm64-apple-macosx26.0 Tuning.swift Pacing.swift Policy.swift Tes
 "$stage/tests"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <plist version="1.0"><dict>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.2.0</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>CFBundleIdentifier</key><string>io.github.eduardoruisjbv.iGameMode</string>
 <key>CFBundleName</key><string>iGameMode</string>
