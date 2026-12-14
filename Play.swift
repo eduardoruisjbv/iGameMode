@@ -85,7 +85,7 @@ extension Manager {
     DispatchQueue.global(qos: .utility).async {
       let w = wifi.map { echo($0, seq) }
       let s = server.map { echo($0, seq) }
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
         guard p.probing else { return }
         if let w { p.wifi.add(w) }
         if let s { p.server.add(s) }
@@ -104,12 +104,15 @@ extension Manager {
     let minutes = Date().timeIntervalSince(p.start) / 60
     guard minutes >= 1 else { return }
     let me = getpid()
-    let busy = pids().compactMap { pid -> (String, Double)? in
-      guard pid != p.pid, pid != me, let now = AutoPolicy.cpuSeconds(pid) else { return nil }
-      let used = now - (p.baseline[pid] ?? 0)
+    // Helpers share their app's name, so add them up per name.
+    var used = [String: Double]()
+    for pid in pids() where pid != p.pid && pid != me {
+      guard let now = AutoPolicy.cpuSeconds(pid) else { continue }
       let label = NSRunningApplication(processIdentifier: pid)?.localizedName ?? name(pid)
-      return used >= 5 ? (label, used) : nil
-    }.sorted { $0.1 > $1.1 }.prefix(3).map { String(format: "%@ %.0f s", $0.0, $0.1) }
+      used[label, default: 0] += now - (p.baseline[pid] ?? 0)
+    }
+    let busy = used.filter { $0.value >= 5 }.sorted { $0.value > $1.value }.prefix(3)
+      .map { String(format: "%@ %.0f s", $0.key, $0.value) }
     let r = Report(
       game: p.game, start: p.start, minutes: minutes, cpu: p.cpu, gpu: p.gpu, hotSeconds: p.hot,
       server: p.server, wifi: p.wifi, busy: Array(busy))
